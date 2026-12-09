@@ -9,7 +9,7 @@ The sequencing engine, step modules, note logic and original look are all Maxime
 This repo only adds the paging on top. It is a fan modification, not an official release, and no licence
 is granted here for the original patch: check with the original author before redistributing it.
 
-![SCHMERZENCER64 1.1.0: page 1 of 8 in red, with the back and forward page buttons either side of the sequencer and Follow switched on](docs/screenshot.png)
+![SCHMERZENCER64 1.1.0: page 1 of 8 in red, with the back and forward page buttons either side of the sequencer and Follow switched on](docs/screenshot-1.1.0.png)
 
 **Contents:** [What it adds](#what-it-adds) · [Install](#install) · [Quick start](#quick-start) ·
 [The layout](#the-layout) · [Paging](#paging) · [Follow](#follow) · [Editing a step](#editing-a-step) ·
