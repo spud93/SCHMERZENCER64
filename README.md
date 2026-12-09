@@ -1,6 +1,6 @@
 # SCHMERZENCER64
 
-**Version 1.1.0** · [changelog](CHANGELOG.md)
+**Version 1.1.1** · [changelog](CHANGELOG.md)
 
 A 64-step, 8-page version of **Pr8ba**, the Max for Live MIDI sequencer by **Maxime Dangles**
 (`MDD__Pr8ba_1.2.2.amxd`).
@@ -28,14 +28,14 @@ is granted here for the original patch: check with the original author before re
   blush, rose, wine and brick. The `Page` label and number in the top left take the colour of the page you are
   looking at.
 - **A new red / black / off-white colour scheme.** Building with `--classic` keeps the original orange and cyan.
-- **A faint SCHMERZPUNKT mark behind the sequencer** that turns slowly on its axis while Live is playing,
-  and faces front when stopped.
+- **A faint SCHMERZPUNKT mark behind the sequencer** that turns on its axis as the sequence plays. Every step has its own fixed angle, and one pass
+  through `Steps` is one full turn, so if you stop on a step the mark stays at that step's angle.
 
 Everything else works as in the original.
 
 ## Install
 
-1. Download `SCHMERZENCER64_v1.1.0.amxd`. The version is part of the file name, and Live shows the file name as
+1. Download `SCHMERZENCER64_v1.1.1.amxd`. The version is part of the file name, and Live shows the file name as
    the device's title.
 2. Copy it into your Ableton User Library (for example its `Devices` folder).
 3. In Live, drag **SCHMERZENCER64** onto a **MIDI track**, *before* an instrument (it is a MIDI effect: it
@@ -186,7 +186,7 @@ Expect rough edges. Issues and notes welcome.
 python3 tools/build_schmerzencer64.py path/to/MDD__Pr8ba_1.2.2.amxd
 ```
 
-This writes `SCHMERZENCER64_v1.1.0.amxd` (the version comes from the script). Give a second argument to choose
+This writes `SCHMERZENCER64_v1.1.1.amxd` (the version comes from the script). Give a second argument to choose
 a different output name.
 
 Options: `--classic` keeps the original orange and cyan colours instead of the red / black / off-white scheme;

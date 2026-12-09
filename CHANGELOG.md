@@ -4,6 +4,15 @@ All notable changes to SCHMERZENCER64 are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-09
+
+### Changed
+
+- Each step now has one fixed orientation of the logo: step N sits at (N - 1) / `Steps` of a turn, so one pass
+  through the sequence is one full turn. Stopping on a step leaves the logo at that step's angle instead of
+  snapping back to face-on. There is no free-running clock any more: one redraw per step tick, capped at 20 a
+  second, so it is a lighter load while playing. Not yet measured in Live, and it looks stepped rather than smooth.
+
 ## [1.1.0] - 2026-12-09
 
 ### Added
