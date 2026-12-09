@@ -5,8 +5,10 @@ import sys, json, copy, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amxd, maxblob
 
-SRC, OUT = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
-VERSION = '1.0.0'                      # single source of truth: stamped into the device, tagged in git as v<VERSION>
+VERSION = '1.1.0'                      # single source of truth: in the file name, the device description and the git tag v<VERSION>
+_args = [a for a in sys.argv[1:] if not a.startswith('--')]
+SRC = _args[0]
+OUT = _args[1] if len(_args) > 1 else f'SCHMERZENCER64_v{VERSION}.amxd'     # Live shows the file name as the device title
 STEP_FILE = 'SCHMERZENCER64_step.maxpat'
 STEPS, PER = 64, 8
 PAGES = STEPS // PER
@@ -431,10 +433,83 @@ if '--no-logo' not in sys.argv:
     errs = lint(mp, 'main')
     assert not errs, errs
 
+# ============================================================ a colour per page
+# Page 1 is the original red. Pages 2-8 come from the "Pornography - The Cure" palette: its four colours plus a blend
+# between each neighbouring pair, in a gradient from the red round to brick.
+CURE = {n: rgb(h) for n, h in (('terracotta', '#D9593D'), ('sand', '#E5BF8E'), ('rose', '#C55F77'), ('brick', '#A63838'))}   # (#0D0D0D is the dark)
+def blend(x, y): return [round((u + v) / 2, 3) for u, v in zip(CURE[x], CURE[y])]
+PAGE_COLOURS = [('red', RED, RED_HOT), ('terracotta', CURE['terracotta'], None), ('peach', blend('terracotta', 'sand'), None),
+                ('sand', CURE['sand'], None), ('blush', blend('sand', 'rose'), None), ('rose', CURE['rose'], None),
+                ('wine', blend('rose', 'brick'), None), ('brick', CURE['brick'], None)]     # name, accent (bars, borders), hot (note text)
+def lum(c):
+    f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+def contrast(a, b): hi, lo = sorted((lum(a), lum(b)), reverse=True); return (hi + 0.05) / (lo + 0.05)
+def hot_of(a):
+    """The accent lightened towards white just enough to read as note text on the dark (at least 4.7:1)."""
+    for i in range(21):
+        c = [round(x + (y - x) * i * 0.05, 3) for x, y in zip(a, WHITE)]
+        if contrast(c, INK) >= 4.7: return c
+    return WHITE
+PAL = {}
+for k, (pname, a, hot) in enumerate(PAGE_COLOURS, 1):
+    PAL[k] = dict(name=pname, accent=a, hot=hot or hot_of(a), mid=[round(v * 0.76, 3) for v in a],          # mid: dividers
+                  bar_text=WHITE if contrast(a, WHITE) * 1.25 >= contrast(a, INK) else INK)                  # text on the selected-note bar
+PAL[1]['mid'] = RED_MID
+assert PAL[1]['accent'] == RED and PAL[1]['hot'] == RED_HOT                          # page 1 is the original red, unchanged
+def retarget(patcher, pal, fname):
+    """Move everything coloured with the page-1 accent / hot / mid reds (and the selected-note text) onto another page's colours."""
+    n = 0
+    pairs = ((RED, pal['accent']), (RED_HOT, pal['hot']), (RED_MID, pal['mid']))
+    texts = {'lcdbgcolor ' + fmt(RED): 'lcdbgcolor ' + fmt(pal['accent']), 'lcdcolor ' + fmt(RED_HOT): 'lcdcolor ' + fmt(pal['hot']),
+             'lcdcolor ' + fmt(WHITE): 'lcdcolor ' + fmt(pal['bar_text'])}
+    for b in boxes_of(patcher):
+        for k in COLOUR_KEYS & b.keys():
+            v = b[k]
+            if isrgba(v):
+                for ref, new in pairs:
+                    if near(v, ref): b[k] = list(new) + [v[3]]; n += 1; break
+        if fname == 'module':
+            if b.get('id') == 'obj-252' and isrgba(b.get('lcdcolor')) and near(b['lcdcolor'], WHITE):
+                b['lcdcolor'] = list(pal['bar_text']) + [b['lcdcolor'][3]]; n += 1
+            if b['maxclass'] == 'message' and b.get('text') in texts: b['text'] = texts[b['text']]; n += 1
+    return n
+page_colours = '--classic' not in sys.argv and '--no-page-colours' not in sys.argv
+STEP_FILES = {k: (f'SCHMERZENCER64_step_p{k}.maxpat' if page_colours else STEP_FILE) for k in range(1, PAGES + 1)}
+mods = {1: mod}
+if page_colours:
+    n_mod = n_grid = 0
+    for k in range(2, PAGES + 1):
+        mods[k] = copy.deepcopy(mod); n_mod += retarget(mods[k]['patcher'], PAL[k], 'module')    # a step-module file per page
+        for bid in (grids[k], vels[k]):                                                          # gate row and velocity sliders
+            n_grid += retarget({'boxes': [{'box': byid[bid]}]}, PAL[k], 'main')
+    lab['textcolor'] = RED_HOT + [1.0]; pg['lcdcolor'] = RED_HOT + [1.0]       # start on page 1's colour, as the first page message sets it
+    # shared things change colour with the page: sequencer border, dividers, and the Page label + number (top left)
+    divs = [b['id'] for b in byid.values() if b['maxclass'] == 'live.line' and b.get('presentation') and b['presentation_rect'][0] >= 128]
+    assert len(divs) == 10, divs
+    def pmsg(text, x, y):
+        b = dict(id=newid(), maxclass='message', text=text, numinlets=2, numoutlets=1, outlettype=[''], patching_rect=[x, y, 150.0, 22.0])
+        mp['boxes'].append({'box': b}); return b['id']
+    for k in range(1, PAGES + 1):
+        pal = PAL[k]; y = 1500.0 + 30 * k
+        m_border, m_line = pmsg('bordercolor ' + fmt(pal['accent']), 1700.0, y), pmsg('linecolor ' + fmt(pal['mid']), 1860.0, y)
+        m_text, m_num = pmsg('textcolor ' + fmt(pal['hot']), 2020.0, y), pmsg('lcdcolor ' + fmt(pal['hot']), 2180.0, y)
+        for m in (m_border, m_line, m_text, m_num): line(sel, k - 1, m, 0)                       # same trigger as showing the page
+        line(m_border, 0, 'obj-37', 0)
+        for d in divs: line(m_line, 0, d, 0)
+        line(m_text, 0, lab['id'], 0); line(m_num, 0, pg['id'], 0)
+    print(f'page colours: {n_mod} settings in the step modules, {n_grid} in gate rows / velocity sliders;',
+          ', '.join(f"{k}={PAL[k]['name']}" for k in PAL))
+    for b in mp['boxes']:
+        if b['box'].get('name') == STEP_FILE: b['box']['name'] = STEP_FILES[page_of(int(b['box']['varname'].split('_')[1]))]
+    mp['dependency_cache'] = [dict(name=f, bootpath='~/Documents/Max 8', type='JSON', implicit=1) for f in STEP_FILES.values()]
+    errs = lint(mp, 'main'); assert not errs, errs
+
 # ============================================================ pack
 base = os.path.splitext(os.path.basename(OUT))[0]
-files = [dict(dev['files'][0], fnam=fnam(base + '.amxd'), data=dump(main, True)),
-         dict(dev['files'][1], fnam=fnam(STEP_FILE), data=dump(mod, False))]
+files = [dict(dev['files'][0], fnam=fnam(base + '.amxd'), data=dump(main, True))]
+for k in (range(1, PAGES + 1) if page_colours else (1,)):
+    files.append(dict(dev['files'][1], fnam=fnam(STEP_FILES[k]), data=dump(mods[k], False)))
 blob = amxd.pack(dict(dev, files=files))
 open(OUT, 'wb').write(blob)
 chk = amxd.unpack(OUT)

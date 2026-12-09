@@ -1,6 +1,6 @@
 # SCHMERZENCER64
 
-**Version 1.0.0** · [changelog](CHANGELOG.md)
+**Version 1.1.0** · [changelog](CHANGELOG.md)
 
 A 64-step, 8-page version of **Pr8ba**, the Max for Live MIDI sequencer by **Maxime Dangles**
 (`MDD__Pr8ba_1.2.2.amxd`).
@@ -24,6 +24,9 @@ is granted here for the original patch: check with the original author before re
 - **Now-playing readout** (`Play : page step`) showing the page and step that are sounding.
 - **Follow:** click the `Play` row to make the page selector follow the playhead.
 - `Steps` now goes up to 64.
+- **A colour for each page.** Page 1 is the original red. Pages 2-8 use a warm palette: terracotta, peach, sand,
+  blush, rose, wine and brick. The `Page` label and number in the top left take the colour of the page you are
+  looking at.
 - **A new red / black / off-white colour scheme.** Building with `--classic` keeps the original orange and cyan.
 - **A faint SCHMERZPUNKT mark behind the sequencer** that turns slowly on its axis while Live is playing,
   and faces front when stopped.
@@ -32,7 +35,8 @@ Everything else works as in the original.
 
 ## Install
 
-1. Download `SCHMERZENCER64.amxd`.
+1. Download `SCHMERZENCER64_v1.1.0.amxd`. The version is part of the file name, and Live shows the file name as
+   the device's title.
 2. Copy it into your Ableton User Library (for example its `Devices` folder).
 3. In Live, drag **SCHMERZENCER64** onto a **MIDI track**, *before* an instrument (it is a MIDI effect: it
    generates notes, it makes no sound by itself).
@@ -75,6 +79,11 @@ The 64 steps are split into 8 pages of 8:
 - **`Steps`** sets how many steps play before the sequence wraps back to step 1. It does not have to be a
   multiple of 8: `Steps : 20` plays pages 1 and 2 and the first four steps of page 3.
 - The `Page` box is a Live parameter named `Page`, so you can automate it.
+- Each page has its own colour, so you can tell which page you are on at a glance:
+
+  | Page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+  |------|---|---|---|---|---|---|---|---|
+  | Colour | red | terracotta | peach | sand | blush | rose | wine | brick |
 
 ## Follow
 
@@ -174,11 +183,15 @@ Expect rough edges. Issues and notes welcome.
 `SCHMERZENCER64.amxd` is generated from the original device, which is not included here:
 
 ```
-python3 tools/build_schmerzencer64.py path/to/MDD__Pr8ba_1.2.2.amxd SCHMERZENCER64.amxd
+python3 tools/build_schmerzencer64.py path/to/MDD__Pr8ba_1.2.2.amxd
 ```
 
+This writes `SCHMERZENCER64_v1.1.0.amxd` (the version comes from the script). Give a second argument to choose
+a different output name.
+
 Options: `--classic` keeps the original orange and cyan colours instead of the red / black / off-white scheme;
-`--no-logo` leaves out the background mark; `--no-spin` keeps the mark still. The mark itself lives in
+`--no-logo` leaves out the background mark; `--no-spin` keeps the mark still; `--no-page-colours` uses one colour
+for every page. The mark itself lives in
 `tools/assets/` (`schmerzpunkt_mark.svg`, rendered to the PNG that gets embedded).
 
 Python 3 only, no dependencies. The script unpacks the frozen device, builds the 64 step modules and
@@ -193,7 +206,7 @@ Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 - **MINOR** for new features that keep existing Sets working.
 - **MAJOR** for changes that can break existing Sets, such as a different parameter layout.
 
-The version is set once, in `tools/build_schmerzencer64.py`, and is stamped into the device's description
-(visible in Live's Info View). Each release is tagged in git as `vMAJOR.MINOR.PATCH`, and
+The version is set once, in `tools/build_schmerzencer64.py`. It is in the device's file name (Live shows the file
+name as the device's title) and in its description (visible in Live's Info View). Each release is tagged in git as `vMAJOR.MINOR.PATCH`, and
 [CHANGELOG.md](CHANGELOG.md) lists what changed. Because the parameter list can differ between versions, remove
 an old copy of the device from a Set and add a fresh one when you upgrade across a MAJOR version.

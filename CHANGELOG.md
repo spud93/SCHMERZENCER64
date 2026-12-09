@@ -4,6 +4,30 @@ All notable changes to SCHMERZENCER64 are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-09
+
+### Added
+
+- A colour for each page. Page 1 is the original red; pages 2-8 are terracotta, peach, sand, blush, rose, wine and
+  brick, taken from a four-colour palette plus a blend between each neighbouring pair. The note names,
+  selected-note bar, gate row, velocity sliders, dividers and the sequencer border all take the page's colour.
+  Page 1 is unchanged.
+- The `Page` label and number in the top left change to the colour of the page being viewed.
+- The version is now in the device's file name (`SCHMERZENCER64_v1.1.0.amxd`), so Live shows it as the device title.
+- `--no-page-colours` build option. The build script now chooses the versioned file name by default.
+
+### Changed
+
+- The device file is larger (about 5.5 MB, was 2.7 MB), because each page now has its own copy of the step
+  module in its colour.
+
+### Not yet confirmed
+
+- That the sequencer border, dividers and the `Page` label and number change colour when the page changes. They
+  are recoloured by messages, which has not been tried in Live.
+- That neighbouring pages are easy enough to tell apart. The palette has only four colours, so four of the eight
+  pages are blends and some neighbours are close (for example rose, wine and brick).
+
 ## [1.0.0] - 2026-12-09
 
 First release. Built on **Pr8ba 1.2.2** by Maxime Dangles.
@@ -34,4 +58,5 @@ First release. Built on **Pr8ba 1.2.2** by Maxime Dangles.
   and the velocity sliders.
 - The logo spin resizes a picture about 20 times a second. Its smoothness and CPU cost have not been measured.
 
+[1.1.0]: https://github.com/spud93/SCHMERZENCER64/releases/tag/v1.1.0
 [1.0.0]: https://github.com/spud93/SCHMERZENCER64/releases/tag/v1.0.0
