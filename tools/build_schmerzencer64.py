@@ -5,7 +5,7 @@ import sys, json, copy, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amxd
 
-SRC, OUT = sys.argv[1], sys.argv[2]
+SRC, OUT = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
 STEP_FILE = 'SCHMERZENCER64_step.maxpat'
 STEPS, PER = 64, 8
 PAGES = STEPS // PER
@@ -174,7 +174,7 @@ def play_box(name, x, w, mmax):         # display-only, hidden from Live (invisi
     return t['id']
 play_page = play_box('Play_Page', 52.0, 26.0, PAGES)
 play_step = play_box('Play_Step', 81.27, 32.0, STEPS)     # right edge 113.27 = the Page box's right edge
-hl = copy.deepcopy(byid['obj-63']); hl.update(id=newid(), border=0, rounded=4.0, presentation_rect=[10.0, 16.5, 98.0, 13.0],
+hl = copy.deepcopy(byid['obj-63']); hl.update(id=newid(), varname='Follow_fill', border=0, rounded=4.0, presentation_rect=[13.0, 16.5, 100.0, 13.0],
                                              patching_rect=[640.0, 500.0, 100.0, 20.0])
 add(hl)                                               # fill is the panel colour while Follow is off, cyan while on
 rp = newobj('expr (($i1 - 1) / 8) + 1', 640.0, 390.0, 1, 1, 150.0)
@@ -319,6 +319,57 @@ assert len(allv) == STEPS * 2 + PAGES * 2 and len(set(allv)) == len(allv), len(a
 if errs:
     print('\n'.join(errs[:40])); sys.exit(f'LINT FAILED ({len(errs)})')
 print(f'lint ok: main boxes {len(mp["boxes"])} lines {len(mp["lines"])} | parameters {len(plist)} | page objects {len(allv)}')
+
+# ============================================================ colour scheme
+# palettes: Gothic (#2B0002 #161617 #000000 #670007 #3D393B), Jumping the Gun (#820000 #FF0000 #000000 #404040 #FFFFFF),
+# and a dark-red one (#D91111 #A60D0D #590B0B #260C0C #F2F2F2). Roles below; retune here.
+def rgb(h): return [round(int(h[i:i + 2], 16) / 255, 3) for i in (1, 3, 5)]
+RED, RED_HOT, RED_MID, RED_DEEP, INK, WHITE = map(rgb, ('#D91111', '#FF0000', '#A60D0D', '#260C0C', '#161617', '#F2F2F2'))
+ORANGE, CYAN, CYAN2, DARK, DARK2 = (0.953, 0.592, 0.153), (0.231, 0.761, 0.863), (0.122, 0.8, 0.969), (0.082, 0.082, 0.082), (0.153, 0.153, 0.153)
+def near(c, ref): return all(abs(x - y) <= 0.012 for x, y in zip(c[:3], ref))
+def isrgba(v): return isinstance(v, list) and len(v) == 4 and all(isinstance(x, (int, float)) for x in v)
+COLOUR_KEYS = {'bgcolor', 'bordercolor', 'lcdcolor', 'lcdbgcolor', 'textcolor', 'linecolor', 'slidercolor', 'bgstepcolor',
+               'bgstepcolor2', 'stepcolor', 'activebgcolor', 'activebgoncolor', 'bgoncolor', 'textoncolor', 'activetextcolor',
+               'fgcolor', 'hkeycolor', 'selectioncolor', 'bordercolor2'}
+def remap(c, key, box, fname):
+    if near(c, ORANGE):
+        new = RED_MID if key == 'linecolor' else (RED_HOT if (fname == 'module' and key == 'lcdcolor') else RED)   # unselected note text is hot red
+    elif near(c, CYAN) or near(c, CYAN2):
+        new = RED_MID if key in ('bordercolor', 'linecolor') else WHITE
+    elif near(c, DARK):
+        if fname == 'module' and key == 'lcdcolor': new = WHITE                         # text on the selected-note bar
+        elif key == 'bgcolor' and (box.get('id') == 'obj-63' or box.get('varname') == 'Follow_fill'): new = RED_DEEP   # left panel
+        else: new = INK
+    elif near(c, DARK2): new = INK
+    else: return c
+    return new + [c[3]]
+def fmt(c): return f'{c[0]:.3f} {c[1]:.3f} {c[2]:.3f} 1.'
+TEXTS = {   # colour messages: module = note highlight (p color), main = Follow row
+    'module': {'lcdcolor 0.953 0.592 0.153 1.': 'lcdcolor ' + fmt(RED_HOT), 'lcdbgcolor 0.953 0.592 0.153 1.': 'lcdbgcolor ' + fmt(RED),
+               'lcdcolor 0.082 0.082 0.082 1.': 'lcdcolor ' + fmt(WHITE), 'lcdbgcolor 0.082 0.082 0.082 1.': 'lcdbgcolor ' + fmt(INK)},
+    'main': {'bgcolor 0.082 0.082 0.082 1.': 'bgcolor ' + fmt(RED_DEEP), 'textcolor 0.231 0.761 0.863 1.': 'textcolor ' + fmt(WHITE),
+             'lcdcolor 0.231 0.761 0.863 1.': 'lcdcolor ' + fmt(WHITE), 'bgcolor 0.231 0.761 0.863 1.': 'bgcolor ' + fmt(WHITE),
+             'textcolor 0.082 0.082 0.082 1.': 'textcolor ' + fmt(RED_DEEP), 'lcdcolor 0.082 0.082 0.082 1.': 'lcdcolor ' + fmt(RED_DEEP)}}
+def boxes_of(patcher):
+    for x in patcher['boxes']:
+        yield x['box']
+        if isinstance(x['box'].get('patcher'), dict): yield from boxes_of(x['box']['patcher'])
+def recolour(patcher, fname):
+    n = 0
+    for b in boxes_of(patcher):
+        for k in COLOUR_KEYS & b.keys():
+            if isrgba(b[k]):
+                new = remap(b[k], k, b, fname)
+                if new != b[k]: b[k] = new; n += 1
+        if b['maxclass'] == 'message' and b.get('text') in TEXTS[fname]: b['text'] = TEXTS[fname][b['text']]; n += 1
+        # these controls take their colours from Live's theme (the track colour): set them explicitly
+        if b['maxclass'] == 'live.numbox' and b.get('appearance') == 4 and 'lcdcolor' not in b: b['lcdcolor'] = WHITE + [1.0]; n += 1
+        if b['maxclass'] == 'live.text' and b.get('appearance') == 2:
+            b.update(lcdcolor=WHITE + [1.0], lcdbgcolor=INK + [1.0], bordercolor=RED_MID + [1.0]); n += 1
+    return n
+if '--classic' not in sys.argv:                        # --classic keeps the original orange / cyan look
+    n_main, n_mod = recolour(mp, 'main'), recolour(mod['patcher'], 'module')
+    print(f'recoloured: {n_main} settings in main, {n_mod} in the step module')
 
 # ============================================================ pack
 base = os.path.splitext(os.path.basename(OUT))[0]
