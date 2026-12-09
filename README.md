@@ -1,5 +1,7 @@
 # SCHMERZENCER64
 
+**Version 1.0.0** · [changelog](CHANGELOG.md)
+
 A 64-step, 8-page version of **Pr8ba**, the Max for Live MIDI sequencer by **Maxime Dangles**
 (`MDD__Pr8ba_1.2.2.amxd`).
 
@@ -12,7 +14,8 @@ is granted here for the original patch: check with the original author before re
 **Contents:** [What it adds](#what-it-adds) · [Install](#install) · [Quick start](#quick-start) ·
 [The layout](#the-layout) · [Paging](#paging) · [Follow](#follow) · [Editing a step](#editing-a-step) ·
 [Global controls](#global-controls) · [Velocity view](#velocity-view) · [Scales](#scales-and-the-user-scale) ·
-[Saving and automation](#saving-and-automation) · [Troubleshooting](#troubleshooting) · [Rebuild](#rebuild-from-the-original)
+[Saving and automation](#saving-and-automation) · [Troubleshooting](#troubleshooting) · [Rebuild](#rebuild-from-the-original) ·
+[Versioning](#versioning)
 
 ## What it adds
 
@@ -46,18 +49,7 @@ Requires Ableton Live with Max for Live. Tried in Live 12.
 
 ## The layout
 
-```
- left panel                          sequencer                                 
-┌────────────────────┐ ┌───┐ ┌──────────────────────────────────────────┐ ┌───┐
-│ Page : [ 1 ]       │ │   │ │  step 1  step 2  ...  step 8  (one page) │ │   │
-│ Play : [ 1 ] [ 1 ] │ │ < │ │  U  R   U  R          U  R                │ │ > │
-│ Random Range       │ │   │ │  7 note rows per step                     │ │   │
-│ Rnd Notes Velocity │ │   │ │  Move Range %                             │ │   │
-│ Speed / Swing      │ │   │ │  gate row                                 │ │   │
-│ Steps              │ │   │ │  repeat  x1                               │ │   │
-│ Fondamental / Scale│ └───┘ └──────────────────────────────────────────┘ └───┘
-└────────────────────┘
-```
+See the screenshot above.
 
 - **Left panel:** page controls and the global controls.
 - **Sequencer:** the eight steps of the page you are looking at.
@@ -192,3 +184,16 @@ Options: `--classic` keeps the original orange and cyan colours instead of the r
 Python 3 only, no dependencies. The script unpacks the frozen device, builds the 64 step modules and
 page logic, lints the result (unique ids, valid connections, unique parameter names) and repacks it.
 `tools/amxd.py` reads and writes the `.amxd` container. The original file is never modified.
+
+## Versioning
+
+Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
+
+- **PATCH** for fixes and visual tweaks that do not change how the device plays.
+- **MINOR** for new features that keep existing Sets working.
+- **MAJOR** for changes that can break existing Sets, such as a different parameter layout.
+
+The version is set once, in `tools/build_schmerzencer64.py`, and is stamped into the device's description
+(visible in Live's Info View). Each release is tagged in git as `vMAJOR.MINOR.PATCH`, and
+[CHANGELOG.md](CHANGELOG.md) lists what changed. Because the parameter list can differ between versions, remove
+an old copy of the device from a Set and add a fresh one when you upgrade across a MAJOR version.

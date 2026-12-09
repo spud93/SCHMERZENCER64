@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amxd, maxblob
 
 SRC, OUT = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
+VERSION = '1.0.0'                      # single source of truth: stamped into the device, tagged in git as v<VERSION>
 STEP_FILE = 'SCHMERZENCER64_step.maxpat'
 STEPS, PER = 64, 8
 PAGES = STEPS // PER
@@ -278,6 +279,9 @@ byid = {x['box']['id']: x['box'] for x in mp['boxes']}
 byid[COUNTER]['text'] = f'counter 1 {STEPS}'
 byid['obj-35']['saved_attribute_attributes']['valueof']['parameter_mmax'] = float(STEPS)
 mp['dependency_cache'] = [dict(name=STEP_FILE, bootpath='~/Documents/Max 8', type='JSON', implicit=1)]
+# shown in Live's Info View for the device
+mp['description'] = f'SCHMERZENCER64 {VERSION}: a 64-step, 8-page version of Pr8ba by Maxime Dangles.'
+mp['digest'] = f'SCHMERZENCER64 {VERSION}: 64-step paged sequencer'
 
 # ============================================================ lint
 def lint(p, where):
@@ -435,4 +439,4 @@ blob = amxd.pack(dict(dev, files=files))
 open(OUT, 'wb').write(blob)
 chk = amxd.unpack(OUT)
 assert amxd.pack(chk) == blob
-print('wrote', OUT, len(blob), 'bytes;', [f['fnam'].rstrip(b'\0').decode() for f in chk['files']])
+print(f'SCHMERZENCER64 {VERSION}: wrote', OUT, len(blob), 'bytes;', [f['fnam'].rstrip(b'\0').decode() for f in chk['files']])
