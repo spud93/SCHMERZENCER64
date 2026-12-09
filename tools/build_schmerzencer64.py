@@ -3,7 +3,7 @@ Reads the original .amxd (never modified) and writes a new one.  usage: build_sc
 """
 import sys, json, copy, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import amxd
+import amxd, maxblob
 
 SRC, OUT = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
 STEP_FILE = 'SCHMERZENCER64_step.maxpat'
@@ -370,6 +370,62 @@ def recolour(patcher, fname):
 if '--classic' not in sys.argv:                        # --classic keeps the original orange / cyan look
     n_main, n_mod = recolour(mp, 'main'), recolour(mod['patcher'], 'module')
     print(f'recoloured: {n_main} settings in main, {n_mod} in the step module')
+
+# ============================================================ logo behind the sequencer
+LOGO_PNG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'schmerzpunkt_mark.png')   # opacity is baked into the PNG
+def open_backgrounds(patcher):
+    """Unselected note rows paint an opaque dark box over whatever is behind them; make them see-through
+    (the selected-note bar stays opaque) so the logo shows through."""
+    import re
+    n = 0
+    for b in boxes_of(patcher):
+        if b['maxclass'] == 'live.numbox' and b.get('saved_attribute_attributes', {}).get('valueof', {}).get('parameter_longname', '').startswith('Note_'):
+            c = b.get('lcdbgcolor')
+            if c and c[3] == 1.0 and max(c[:3]) < 0.2: c[3] = 0.0; n += 1
+        m = re.fullmatch(r'lcdbgcolor ([\d.]+) ([\d.]+) ([\d.]+) 1\.', b.get('text', '')) if b['maxclass'] == 'message' else None
+        if m and max(float(g) for g in m.groups()) < 0.2: b['text'] = f'lcdbgcolor {m[1]} {m[2]} {m[3]} 0.'; n += 1
+    return n
+if '--no-logo' not in sys.argv:
+    print('see-through note backgrounds:', open_backgrounds(mod['patcher']))
+    png = open(LOGO_PNG, 'rb').read()
+    panel = byid['obj-37']['presentation_rect']                      # the sequencer's background panel (already shifted)
+    ph = 150.0; pw = ph * 647 / 1026                                 # the mark's aspect ratio
+    logo_box = dict(id=newid(), maxclass='fpic', numinlets=1, numoutlets=1, outlettype=['jit_matrix'], embed=1, autofit=1,
+                    forceaspect=1, ignoreclick=1, pic='schmerzpunkt_mark.png', data=[len(png), 'png', maxblob.encode(png)],
+                    patching_rect=[1400.0, 1400.0, pw, ph], presentation=1,
+                    presentation_rect=[round(panel[0] + (panel[2] - pw) / 2, 2), round(panel[1] + (panel[3] - ph) / 2, 2), round(pw, 2), ph])
+    i = [x['box']['id'] for x in mp['boxes']].index('obj-37')
+    mp['boxes'].insert(i, {'box': logo_box})                          # directly in front of the panel, behind everything else
+    print('logo placed at', logo_box['presentation_rect'], f'({len(png)} bytes PNG)')
+
+    # ---- spin on its vertical axis. The mark is left-right symmetric, so a turn about that axis is exactly a width
+    # squash: width = |cos(angle)| x full width, centred, same height. Runs only while Live's transport plays (the
+    # original's own is_playing observer, zl.change obj-121); stopping snaps it back to face-on.
+    if '--no-spin' not in sys.argv:
+        FRAMES = 200                                              # 200 frames x 50 ms = 10 s per full turn
+        x0, y0, w0, h0 = logo_box['presentation_rect']
+        logo_box.update(varname='logo_mark', forceaspect=0)       # allow the picture to squash
+        def sobj(text, ins=1, outs=1, kind='newobj'):
+            b = dict(id=newid(), maxclass=kind, text=text, numinlets=ins, numoutlets=outs, outlettype=[''] * outs,
+                     patching_rect=[1500.0, 1450.0 + 30 * len(mp['boxes']) % 700, 120.0, 22.0])
+            mp['boxes'].append({'box': b}); return b['id']
+        qm, f, inc, md = sobj('qmetro 50', 2), sobj('f', 2), sobj('+ 1', 2), sobj(f'% {FRAMES}', 2)
+        ex = sobj(f'expr max(abs(cos($f1 * 6.283185 / {FRAMES}.)), 0.03) * {w0}')
+        tf, exx, pk = sobj('t f f', 1, 2), sobj(f'expr {x0 + w0 / 2:.3f} - $f1 / 2.'), sobj('pack f f', 2)
+        sel0 = sobj('sel 0', 1, 2)
+        send = f'script sendbox logo_mark presentation_rect'
+        msg = sobj(f'{send} $1 {y0} $2 {h0}', 2, 1, 'message'); rest = sobj(f'{send} {x0} {y0} {w0} {h0}', 2, 1, 'message')
+        zero = sobj('0', 2, 1, 'message')
+        PLAYING = 'obj-121'
+        assert byid[PLAYING]['text'] == 'zl.change'
+        line(PLAYING, 0, qm, 0); line(PLAYING, 0, sel0, 0)        # playing -> run the clock; stopped -> reset
+        line(sel0, 0, rest, 0); line(sel0, 0, zero, 0); line(zero, 0, f, 1); line(rest, 0, tp, 0)
+        line(qm, 0, f, 0); line(f, 0, inc, 0); line(inc, 0, md, 0); line(md, 0, f, 1)      # frame counter 0..FRAMES-1
+        line(f, 0, ex, 0); line(ex, 0, tf, 0)
+        line(tf, 1, pk, 1); line(tf, 0, exx, 0); line(exx, 0, pk, 0)                      # width first, then x = centre - width/2
+        line(pk, 0, msg, 0); line(msg, 0, tp, 0)
+    errs = lint(mp, 'main')
+    assert not errs, errs
 
 # ============================================================ pack
 base = os.path.splitext(os.path.basename(OUT))[0]

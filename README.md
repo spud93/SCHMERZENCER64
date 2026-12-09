@@ -20,6 +20,8 @@ is granted here for the original patch: check with the original author before re
 - **Follow:** click the `Play` row to make the page selector follow the playhead.
 - `Steps` now goes up to 64.
 - **A new red / black / off-white colour scheme.** Building with `--classic` keeps the original orange and cyan.
+- **A faint SCHMERZPUNKT mark behind the sequencer** that turns slowly on its axis while Live is playing,
+  and faces front when stopped.
 
 Everything else works as in the original.
 
@@ -181,7 +183,9 @@ Expect rough edges. Issues and notes welcome.
 python3 tools/build_schmerzencer64.py path/to/MDD__Pr8ba_1.2.2.amxd SCHMERZENCER64.amxd
 ```
 
-Add `--classic` to keep the original orange and cyan colours instead of the red / black / off-white scheme.
+Options: `--classic` keeps the original orange and cyan colours instead of the red / black / off-white scheme;
+`--no-logo` leaves out the background mark; `--no-spin` keeps the mark still. The mark itself lives in
+`tools/assets/` (`schmerzpunkt_mark.svg`, rendered to the PNG that gets embedded).
 
 Python 3 only, no dependencies. The script unpacks the frozen device, builds the 64 step modules and
 page logic, lints the result (unique ids, valid connections, unique parameter names) and repacks it.
